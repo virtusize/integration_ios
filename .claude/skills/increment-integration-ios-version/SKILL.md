@@ -1,15 +1,15 @@
 ---
 name: increment-integration-ios-version
-description: Bump the Virtusize iOS SDK (integration_ios) version in one go - SDKVersion, the three podspecs, the Xcode project versions, the version assertions in tests, the README snippets, and the CHANGES.md heading. Use when asked to increment, bump, or prepare a release version of the iOS SDK. Target is patch+1 by default, or `--release X.Y.Z`.
-argument-hint: "[--release X.Y.Z] [--dry-run]"
+description: Bump the Virtusize iOS SDK (integration_ios) version in one go - SDKVersion, the three podspecs, the Xcode project versions, the version assertions in tests, the README snippets, and the CHANGES.md heading. Use when asked to increment, bump, or prepare a release version of the iOS SDK. Target is patch+1 by default, or `--release X.Y.Z`. Finishes with `--commit`: an "Increment version: X.Y.Z" commit, the X.Y.Z tag, and a push of both.
+argument-hint: "[--release X.Y.Z] [--dry-run] | --commit [--no-push] [--dry-run]"
 allowed-tools: Bash(.claude/skills/increment-integration-ios-version/scripts/bump-version.sh *), Bash(git describe *), Bash(git log *), Bash(git diff *), Bash(git tag *)
 ---
 
 # Increment integration_ios version
 
 `Virtusize`, `VirtusizeCore`, and `VirtusizeAuth` ship under one version that is a literal in many
-files. This skill does the "Increment build version" commit's worth of edits and never rewrites
-released changelog entries.
+files. This skill edits them, never rewrites released changelog entries, and then commits, tags,
+and pushes the result.
 
 ## Run
 
@@ -58,16 +58,29 @@ the SDK version and, if so, add a `rewrite` line.
 2. If a TODO placeholder was inserted, draft the notes from
    `git log <previous-tag>..HEAD --oneline` and replace the TODO line. Follow the prefixes listed at
    the top of `CHANGES.md` (`Feature`, `Fix`, `Cleanup`, `Refactor`, `Docs`), one bullet per change.
-3. Do not commit, tag, or release unless asked. The usual sequence is:
+3. Commit, tag, and push. This is part of the skill; do it once the release notes are in place,
+   unless the user asked for the bump only:
 
    ```bash
-   git commit -am "Increment build version"
-   git tag X.Y.Z            # plain X.Y.Z, no "v" prefix; SPM resolves this tag directly
+   .claude/skills/increment-integration-ios-version/scripts/bump-version.sh --commit --dry-run   # show the plan
+   .claude/skills/increment-integration-ios-version/scripts/bump-version.sh --commit
    ```
 
-   CocoaPods publishing is triggered by creating a GitHub release for the tag
-   (`.github/workflows/release.yml` pushes Core, Auth, then Virtusize to trunk). A trunk version
-   cannot be replaced once pushed, so confirm with the user first.
+   It commits `Increment version: X.Y.Z` containing only the version files and changelogs (other
+   modified or staged files are left alone), creates the annotated tag `X.Y.Z` (no `v` prefix), and
+   pushes the current branch plus the tag to its remote in one atomic push. Before running it:
+   - Look at the dry-run file list and `git diff` of those files. A listed file is committed whole,
+     so unrelated edits inside one (for example extra changelog lines) go along with it.
+   - It refuses to run while a `TODO` is left under the version's changelog heading.
+   - It pushes whatever branch is checked out. If that is not the release branch, check with the
+     user first, or use `--commit --no-push` to stop after the local commit and tag.
+   - If the push is rejected (protected branch, hook, remote ahead), the commit and tag stay local;
+     fix the cause and re-run `--commit`, which skips the steps already done.
+
+   Pushing the tag makes the version resolvable through SPM straight away. CocoaPods publishing
+   starts when a GitHub release is created for the tag (`.github/workflows/release.yml` pushes Core,
+   Auth, then Virtusize to trunk). A trunk version cannot be replaced, so do not create the release
+   unless asked.
 
 ## Gotchas
 
@@ -77,5 +90,4 @@ the SDK version and, if so, add a `rewrite` line.
 - `make test` covers `APIEventTests`; run it if anything other than the version changed nearby.
 - The Flutter SDK pins this version in its podspec; after the release is live, bump it there with
   that repo's `increment-virtusize-flutter-sdk-version --ios X.Y.Z`.
-- The script only edits files. A dirty working tree is fine, but check `git diff` so unrelated
-  changes are not swept into the version commit by `git commit -a`.
+- A dirty working tree is fine: `--commit` only commits the version files and changelogs.
