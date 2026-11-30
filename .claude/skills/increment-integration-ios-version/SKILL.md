@@ -1,7 +1,7 @@
 ---
 name: increment-integration-ios-version
-description: Bump the Virtusize iOS SDK (integration_ios) version in one go - SDKVersion, the Xcode project versions, the version assertions in tests, the README snippets, and the CHANGES.md heading. Use when asked to increment, bump, or prepare a release version of the iOS SDK. Target is patch+1 by default, or `--release X.Y.Z`. Finishes with `--commit`: an "Increment version: X.Y.Z" commit, the X.Y.Z tag, and a push of both.
-argument-hint: "[--release X.Y.Z] [--dry-run] | --commit [--no-push] [--dry-run]"
+description: Bump the Virtusize iOS SDK (integration_ios) version in one go - SDKVersion, the Xcode project versions, the version assertions in tests, the README snippets, and the CHANGES.md heading. Use when asked to increment, bump, or prepare a release version of the iOS SDK. Target is patch+1 by default, or `--release X.Y.Z`. Finishes with `--commit`: an "Increment version: X.Y.Z" commit, the X.Y.Z tag, and a push of both, then prints the "Release Updates" announcement message and the GitHub release notes.
+argument-hint: "[--release X.Y.Z] [--dry-run] | --commit [--no-push] [--dry-run] | --message | --github-notes"
 allowed-tools: Bash(.claude/skills/increment-integration-ios-version/scripts/bump-version.sh *), Bash(git describe *), Bash(git log *), Bash(git diff *), Bash(git tag *)
 ---
 
@@ -80,6 +80,49 @@ the SDK version and, if so, add a `rewrite` line.
    pushing the tag **is** the release: clients and the Flutter SDK can resolve `X.Y.Z` straight
    away, and a pushed tag should never be moved. There is no separate publish step. A GitHub
    release for the tag is optional and only carries the notes.
+
+4. Release message. `--commit` ends by printing the announcement for the new version, and
+   `--message` prints it again at any time without changing anything:
+
+   ```bash
+   .claude/skills/increment-integration-ios-version/scripts/bump-version.sh --message
+   ```
+
+   The script builds it from the version's changelog section, in this shape:
+
+   ```
+   Release Updates:
+
+   New <repo> X.Y.Z released.
+
+   Changes:
+
+   <one line per changelog entry>
+
+
+   Sample apps updated and distributed to Google Play Store and Apple Test Flight
+   ```
+
+   Give that message to the user as the last thing in the reply, in a code block, after editing it:
+   - After each changelog line, add one or two plain sentences saying what changed for the
+     integrator or shopper. Take them from `git log -p <previous-tag>..X.Y.Z`, not from guesses;
+     leave a line as it is when the diff adds nothing worth saying.
+   - Keep the "Sample apps ..." line only when the sample apps were built and distributed for
+     this version. Otherwise drop it and tell the user it was dropped.
+   - When the user released several SDKs in one session, join them into one message: a single
+     "Release Updates:" header, then one "New ... released." block per SDK.
+
+5. GitHub release notes. `--commit` also prints the body for the GitHub release of the tag, and
+   `--github-notes` prints it again at any time without changing anything:
+
+   ```bash
+   .claude/skills/increment-integration-ios-version/scripts/bump-version.sh --github-notes
+   ```
+
+   It is a `## Changes:` heading followed by the version's changelog section exactly as written
+   (bullets, `Fix:` / `Feature:` prefixes, and any `###` platform sub-sections kept). Give it to
+   the user in its own code block, unedited, next to the release message from step 4. Do not
+   create the GitHub release yourself unless asked.
 
 ## Gotchas
 
