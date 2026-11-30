@@ -1,8 +1,8 @@
 # iOS SDK 実装ガイド
 
-[![CocoaPods Compatible](https://img.shields.io/cocoapods/v/Virtusize.svg)](https://cocoapods.org/pods/Virtusize)
+[![SwiftPM compatible](https://img.shields.io/badge/SwiftPM-compatible-4BC51D.svg?style=flat)](https://swift.org/package-manager/)
 [![Carthage compatible](https://img.shields.io/badge/Carthage-compatible-4BC51D.svg?style=flat)](https://github.com/Carthage/Carthage)
-[![Platform](https://img.shields.io/cocoapods/p/Virtusize.svg?style=flat)](https://developers.virtusize.com/native-ios/index.html)
+[![Platform](https://img.shields.io/badge/platform-iOS-lightgrey.svg?style=flat)](https://developers.virtusize.com/native-ios/index.html)
 [![Docs](https://img.shields.io/badge/docs--brightgreen.svg)](https://developers.virtusize.com/native-ios/index.html)
 [![Twitter](https://img.shields.io/badge/twitter-@virtusize-blue.svg?style=flat)](http://twitter.com/virtusize)
 
@@ -25,7 +25,6 @@ You need a unique API key and an Admin account, only available to Virtusize cust
 
 - [対応バージョン](#対応バージョン)
 - [はじめに](#installation)
-  - [CocoaPods](#cocoapods)
   - [Swift Package Manager](#swift-package-manager)
   - [Carthage](#carthage)
 - [セットアップ](#setup)
@@ -62,35 +61,12 @@ You need a unique API key and an Admin account, only available to Virtusize cust
 
 ## はじめに
 
+> **CocoaPods のサポートは終了しました。** CocoaPods で公開されている最後のバージョンは `2.12.41` です。
+> それ以降のバージョンは Swift Package Manager（推奨）または Carthage でのみご利用いただけます。
+> 移行するには、`Podfile` から `pod 'Virtusize'` を削除して `pod install` を実行し、
+> [Swift Package Manager](#swift-package-manager) の手順に従ってパッケージを追加してください。コードの変更は不要です。
+
 If you'd like to continue using the older Version 1.x.x, refer to the branch [v1](https://github.com/virtusize/integration_ios/tree/v1).
-
-### CocoaPods
-
-[CocoaPods](https://cocoapods.org/) dependency managerをインストールして使用します。下記のコマンドでインストールが可能です。
-
-```bash
-$ gem install cocoapods
-```
-
-Virtusize SDKをXcodeのCocosPodsを使ってプロジェクトに実装する際、`Podfile`にて下記コードをご利用ください。
-
-```ruby
-source 'https://github.com/CocoaPods/Specs.git'
-platform :ios, '15.0'
-use_frameworks!
-
-target '<your-target-name>' do
-pod 'Virtusize', '~> 2.12.41'
-end
-```
-
-その後、下記のコマンドを実行してください。
-
-```bash
-$ pod install
-```
-
-
 
 ### Swift Package Manager
 

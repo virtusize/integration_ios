@@ -1,8 +1,8 @@
 # Virtusize iOS Integration
 
-[![CocoaPods Compatible](https://img.shields.io/cocoapods/v/Virtusize.svg)](https://cocoapods.org/pods/Virtusize)
+[![SwiftPM compatible](https://img.shields.io/badge/SwiftPM-compatible-4BC51D.svg?style=flat)](https://swift.org/package-manager/)
 [![Carthage compatible](https://img.shields.io/badge/Carthage-compatible-4BC51D.svg?style=flat)](https://github.com/Carthage/Carthage)
-[![Platform](https://img.shields.io/cocoapods/p/Virtusize.svg?style=flat)](https://developers.virtusize.com/native-ios/index.html)
+[![Platform](https://img.shields.io/badge/platform-iOS-lightgrey.svg?style=flat)](https://developers.virtusize.com/native-ios/index.html)
 [![Docs](https://img.shields.io/badge/docs--brightgreen.svg)](https://developers.virtusize.com/native-ios/index.html)
 [![Twitter](https://img.shields.io/badge/twitter-@virtusize-blue.svg?style=flat)](http://twitter.com/virtusize)
 
@@ -23,7 +23,6 @@ You need a unique API key and an Admin account, only available to Virtusize cust
 
 - [Requirements](#requirements)
 - [Installation](#installation)
-  - [CocoaPods](#cocoapods)
   - [Swift Package Manager](#swift-package-manager)
   - [Carthage](#carthage)
 - [Setup](#setup)
@@ -57,34 +56,12 @@ You need a unique API key and an Admin account, only available to Virtusize cust
 
 ## Installation
 
+> **CocoaPods is no longer supported.** `2.12.41` is the last version published to CocoaPods;
+> newer versions are available through Swift Package Manager (recommended) or Carthage only.
+> To migrate, remove `pod 'Virtusize'` from your `Podfile`, run `pod install`, and add the package
+> as described under [Swift Package Manager](#swift-package-manager). No code changes are needed.
+
 If you'd like to continue using the older Version 1.x.x, refer to the branch [v1](https://github.com/virtusize/integration_ios/tree/v1).
-
-### CocoaPods
-
-Install using the [CocoaPods](https://cocoapods.org) dependency manager. You can install it with the following command:
-
-```bash
-$ gem install cocoapods
-```
-
-To integrate Virtusize SDK into your Xcode project using CocoaPods, specify it in your `Podfile`:
-
-```ruby
-source 'https://github.com/CocoaPods/Specs.git'
-platform :ios, '15.0'
-use_frameworks!
-
-target '<your-target-name>' do
-pod 'Virtusize', '~> 2.12.39'
-end
-```
-
-Then, run the following command:
-
-```bash
-$ pod repo update
-$ pod install
-```
 
 ### Swift Package Manager
 

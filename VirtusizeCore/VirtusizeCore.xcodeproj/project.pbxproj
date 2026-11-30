@@ -19,7 +19,6 @@
 		52EED1CF2D24034900A10359 /* Testing.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 52EED1CE2D24034900A10359 /* Testing.framework */; platformFilter = ios; };
 		52EED1D02D24034A00A10359 /* Testing.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 52EED1CE2D24034900A10359 /* Testing.framework */; platformFilter = ios; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		84CF03B72BD7A2BA00C08920 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 84CF03B62BD7A2BA00C08920 /* PrivacyInfo.xcprivacy */; };
-		9C2B0D58273AB660004B10BB /* VirtusizeCore.podspec in Resources */ = {isa = PBXBuildFile; fileRef = 9C2B0D57273AB660004B10BB /* VirtusizeCore.podspec */; };
 		9C3505FD2727074A003BEF82 /* VirtusizeCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9C3505F32727074A003BEF82 /* VirtusizeCore.framework */; };
 		9C3506042727074A003BEF82 /* VirtusizeCore.h in Headers */ = {isa = PBXBuildFile; fileRef = 9C3505F62727074A003BEF82 /* VirtusizeCore.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		9C35061927279586003BEF82 /* UIApplication+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C35061827279586003BEF82 /* UIApplication+Extensions.swift */; };
@@ -73,7 +72,6 @@
 		52DA58F52D4D57A800DECAB2 /* VirtusizeBranch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtusizeBranch.swift; sourceTree = "<group>"; };
 		52EED1CE2D24034900A10359 /* Testing.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Testing.framework; path = Platforms/iPhoneOS.platform/Developer/Library/Frameworks/Testing.framework; sourceTree = DEVELOPER_DIR; };
 		84CF03B62BD7A2BA00C08920 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		9C2B0D57273AB660004B10BB /* VirtusizeCore.podspec */ = {isa = PBXFileReference; explicitFileType = text.script.ruby; fileEncoding = 4; name = VirtusizeCore.podspec; path = ../VirtusizeCore.podspec; sourceTree = "<group>"; };
 		9C3505F32727074A003BEF82 /* VirtusizeCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = VirtusizeCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		9C3505F62727074A003BEF82 /* VirtusizeCore.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VirtusizeCore.h; sourceTree = "<group>"; };
 		9C3505F72727074A003BEF82 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -136,7 +134,6 @@
 		9C3505E92727074A003BEF82 = {
 			isa = PBXGroup;
 			children = (
-				9C2B0D57273AB660004B10BB /* VirtusizeCore.podspec */,
 				9C3505F52727074A003BEF82 /* Sources */,
 				9C3506002727074A003BEF82 /* Tests */,
 				52EED1CD2D24034900A10359 /* Frameworks */,
@@ -362,7 +359,6 @@
 			files = (
 				84CF03B72BD7A2BA00C08920 /* PrivacyInfo.xcprivacy in Resources */,
 				9C35062727279829003BEF82 /* VirtusizeLocalizable.strings in Resources */,
-				9C2B0D58273AB660004B10BB /* VirtusizeCore.podspec in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

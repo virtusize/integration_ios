@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		52249AE82D2E851100DA7CE5 /* VirtusizeSnsUrlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52249AE72D2E850B00DA7CE5 /* VirtusizeSnsUrlTests.swift */; };
-		525AA9062D3AA8EC0051B7FE /* VirtusizeAuth.podspec in Resources */ = {isa = PBXBuildFile; fileRef = 525AA9052D3AA8EC0051B7FE /* VirtusizeAuth.podspec */; };
 		52B29F5C2D3AB8E900C31BEB /* VirtusizeCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 52B29F5B2D3AB8E900C31BEB /* VirtusizeCore.framework */; };
 		52FF98352D393098000D817A /* JsonHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52FF98342D393092000D817A /* JsonHelper.swift */; };
 		9C2CE8E227292EE90072A20F /* FacebookAPIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C2CE8E127292EE90072A20F /* FacebookAPIService.swift */; };
@@ -44,7 +43,6 @@
 
 /* Begin PBXFileReference section */
 		52249AE72D2E850B00DA7CE5 /* VirtusizeSnsUrlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtusizeSnsUrlTests.swift; sourceTree = "<group>"; };
-		525AA9052D3AA8EC0051B7FE /* VirtusizeAuth.podspec */ = {isa = PBXFileReference; explicitFileType = text.script.ruby; fileEncoding = 4; name = VirtusizeAuth.podspec; path = ../VirtusizeAuth.podspec; sourceTree = SOURCE_ROOT; };
 		52B29F5B2D3AB8E900C31BEB /* VirtusizeCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = VirtusizeCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		52FF98342D393092000D817A /* JsonHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JsonHelper.swift; sourceTree = "<group>"; };
 		9C2CE8E127292EE90072A20F /* FacebookAPIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacebookAPIService.swift; sourceTree = "<group>"; };
@@ -160,7 +158,6 @@
 		9CFEE5DE272579F70051C508 = {
 			isa = PBXGroup;
 			children = (
-				525AA9052D3AA8EC0051B7FE /* VirtusizeAuth.podspec */,
 				9CFEE5EA272579F70051C508 /* Sources */,
 				9CFEE5F5272579F70051C508 /* Tests */,
 				52FDA2822D3A5C78007F5AC8 /* Frameworks */,
@@ -296,7 +293,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				525AA9062D3AA8EC0051B7FE /* VirtusizeAuth.podspec in Resources */,
 				9C9933152CB0CDE300859F8D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
