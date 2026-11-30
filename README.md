@@ -68,7 +68,7 @@ If you'd like to continue using the older Version 1.x.x, refer to the branch [v1
 Starting with the `2.3.2` release, Virtusize supports installation via [Swift Package Manager](https://swift.org/package-manager/)
 
 1. In Xcode, select **File** > **Swift Packages** > **Add Package Dependency...** and enter `https://github.com/virtusize/integration_ios.git` as the repository URL.
-2. Select a minimum version of `2.12.41`
+2. Select a minimum version of `2.12.42`
 3. Click **Next**
 
 ### Carthage

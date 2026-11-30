@@ -10,9 +10,11 @@ Use list notation, and following prefixes:
 - Bugfix - when fixing any major bug
 - Docs - for any improvement to documentation
 
-### Changes
-- Fix: Keep the login when the session call fails or is refreshed
+### 2.12.42
 - Cleanup: CocoaPods support removed; the SDK is distributed through Swift Package Manager (and Carthage) only
+
+### 2.12.41
+- Fix: Keep the login when the session call fails or is refreshed
 
 ### 2.12.40
 - Fix: Cocoapods podspec fix
