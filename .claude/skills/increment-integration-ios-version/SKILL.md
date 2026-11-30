@@ -119,9 +119,20 @@ the SDK version and, if so, add a `rewrite` line.
    .claude/skills/increment-integration-ios-version/scripts/bump-version.sh --github-notes
    ```
 
-   It is a `## Changes:` heading followed by the version's changelog section exactly as written
-   (bullets, `Fix:` / `Feature:` prefixes, and any `###` platform sub-sections kept). Give it to
-   the user in its own code block, unedited, next to the release message from step 4. Do not
+   It follows GitHub's own release layout:
+
+   ```markdown
+   ## What's Changed
+
+   <the version's changelog section, exactly as written>
+
+   **Full Changelog**: https://github.com/<org>/<repo>/compare/<previous tag>...X.Y.Z
+   ```
+
+   Bullets, `Fix:` / `Feature:` prefixes, and any `###` platform sub-sections are kept. The compare
+   link runs from the newest `X.Y.Z` tag below the current version to the current version; the
+   line is left out when there is no earlier tag or the remote is not on GitHub. Give the notes to
+   the user in their own code block, unedited, next to the release message from step 4. Do not
    create the GitHub release yourself unless asked.
 
 ## Gotchas
