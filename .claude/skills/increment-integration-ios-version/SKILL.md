@@ -1,6 +1,6 @@
 ---
 name: increment-integration-ios-version
-description: Bump the Virtusize iOS SDK (integration_ios) version in one go - SDKVersion, the three podspecs, the Xcode project versions, the version assertions in tests, the README snippets, and the CHANGES.md heading. Use when asked to increment, bump, or prepare a release version of the iOS SDK. Target is patch+1 by default, or `--release X.Y.Z`. Finishes with `--commit`: an "Increment version: X.Y.Z" commit, the X.Y.Z tag, and a push of both.
+description: Bump the Virtusize iOS SDK (integration_ios) version in one go - SDKVersion, the Xcode project versions, the version assertions in tests, the README snippets, and the CHANGES.md heading. Use when asked to increment, bump, or prepare a release version of the iOS SDK. Target is patch+1 by default, or `--release X.Y.Z`. Finishes with `--commit`: an "Increment version: X.Y.Z" commit, the X.Y.Z tag, and a push of both.
 argument-hint: "[--release X.Y.Z] [--dry-run] | --commit [--no-push] [--dry-run]"
 allowed-tools: Bash(.claude/skills/increment-integration-ios-version/scripts/bump-version.sh *), Bash(git describe *), Bash(git log *), Bash(git diff *), Bash(git tag *)
 ---
@@ -40,14 +40,13 @@ source of truth; it is what the SDK reports to the API).
 | File | What |
 | --- | --- |
 | `Virtusize/Sources/VirtusizeConfiguration.swift` | `SDKVersion` |
-| `Virtusize.podspec`, `VirtusizeCore.podspec`, `VirtusizeAuth.podspec` | `s.version` |
 | `Virtusize.xcodeproj`, `VirtusizeCore/VirtusizeCore.xcodeproj`, `VirtusizeAuth/VirtusizeAuth.xcodeproj` (`project.pbxproj`) | `CURRENT_PROJECT_VERSION` of the framework targets (test targets keep `0`) |
 | `Virtusize/Tests/APIEventTests.swift` | `integrationVersion` / `snippetVersion` assertions |
-| `README.md`, `README-JP.md` | `pod 'Virtusize', '~> X.Y.Z'` and the SPM "minimum version of" line |
+| `README.md`, `README-JP.md` | the SPM "minimum version of" line |
 | `CHANGES.md` | pending `### Changes` heading renamed to `### X.Y.Z`; if there is none, a `### X.Y.Z` section with a TODO line is inserted above the newest entry |
 
 Replacements match the surrounding pattern, not the old number, so a pin that drifted behind is
-fixed too (the README pod line has lagged before). A `WARN pattern not found` line means a file
+fixed too. A `WARN pattern not found` line means a file
 changed shape: fix the `rewrite` line in the script rather than editing by hand. The final
 "Leftover" list shows tracked files that still mention the old version; decide whether each one is
 the SDK version and, if so, add a `rewrite` line.
@@ -77,10 +76,10 @@ the SDK version and, if so, add a `rewrite` line.
    - If the push is rejected (protected branch, hook, remote ahead), the commit and tag stay local;
      fix the cause and re-run `--commit`, which skips the steps already done.
 
-   Pushing the tag makes the version resolvable through SPM straight away. CocoaPods publishing
-   starts when a GitHub release is created for the tag (`.github/workflows/release.yml` pushes Core,
-   Auth, then Virtusize to trunk). A trunk version cannot be replaced, so do not create the release
-   unless asked.
+   The SDK is distributed through Swift Package Manager only (CocoaPods support was removed), so
+   pushing the tag **is** the release: clients and the Flutter SDK can resolve `X.Y.Z` straight
+   away, and a pushed tag should never be moved. There is no separate publish step. A GitHub
+   release for the tag is optional and only carries the notes.
 
 ## Gotchas
 
@@ -88,6 +87,6 @@ the SDK version and, if so, add a `rewrite` line.
 - `Package.swift` carries no SDK version; SPM clients pick the version up from the git tag, so the
   tag must point at the commit that contains the bump.
 - `make test` covers `APIEventTests`; run it if anything other than the version changed nearby.
-- The Flutter SDK pins this version in its podspec; after the release is live, bump it there with
+- The Flutter SDK pins this version in its `Package.swift`; once the tag is pushed, bump it there with
   that repo's `increment-virtusize-flutter-sdk-version --ios X.Y.Z`.
 - A dirty working tree is fine: `--commit` only commits the version files and changelogs.

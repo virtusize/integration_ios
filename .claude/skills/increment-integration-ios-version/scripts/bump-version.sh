@@ -24,7 +24,7 @@ SDK_NAME="integration_ios"
 CONFIG_SWIFT="Virtusize/Sources/VirtusizeConfiguration.swift"
 CHANGELOG="CHANGES.md"
 HEADING="###"          # changelog heading level
-HEADING_SUFFIX=""      # entries are written "### 2.12.41"
+HEADING_SUFFIX=""      # entries are written "### X.Y.Z"
 TODO_LINE="- TODO: describe the changes in this release."
 
 RELEASE=""
@@ -208,16 +208,12 @@ fi
 
 # ---- 1) version pins ----------------------------------------------------------------------------
 rewrite "$CONFIG_SWIFT"                 "SDKVersion"              'SDKVersion = "'                    '"'
-for spec in Virtusize.podspec VirtusizeCore.podspec VirtusizeAuth.podspec; do
-    rewrite "$spec"                     "s.version"               's\.version[[:space:]]*=[[:space:]]*.' '.'
-done
 # Only the framework targets carry a semver here; test/example targets use 0 or 1 and are left alone.
 for proj in Virtusize.xcodeproj VirtusizeCore/VirtusizeCore.xcodeproj VirtusizeAuth/VirtusizeAuth.xcodeproj; do
     rewrite "$proj/project.pbxproj"     "CURRENT_PROJECT_VERSION" 'CURRENT_PROJECT_VERSION = '        ';'
 done
 rewrite "Virtusize/Tests/APIEventTests.swift" "version assertions"  '"[a-z]+Version"\], "'       '"'
 for readme in README.md README-JP.md; do
-    rewrite "$readme"                   "CocoaPods snippet"       "pod .Virtusize., .~> "             ''
     rewrite "$readme"                   "SPM minimum version"     'minimum version of `'              '`'
 done
 
