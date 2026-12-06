@@ -74,7 +74,9 @@ internal class VirtusizeRepository: NSObject { // swiftlint:disable:this type_bo
 
 	/// Insert into serverStoreProductSet
 	private func insertIntoProductSet(_ product: VirtusizeServerProduct) {
-		serverStoreProductSet.insert(product)
+		let cachedProduct = serverStoreProductSet.insert(product).memberAfterInsert
+		cachedProduct.recommendationChartOrder = product.recommendationChartOrder
+		cachedProduct.kidRecommendationProductCheck = product.kidRecommendationProductCheck
 	}
 
 	/// Checks if the product in `VirtusizeProduct` is valid and post notifications
@@ -101,6 +103,10 @@ internal class VirtusizeRepository: NSObject { // swiftlint:disable:this type_bo
 		mutableProduct.name = product.name
 		mutableProduct.externalId = product.externalId
 		mutableProduct.productCheckData = product.productCheckData
+		mutableProduct.kidRecommendationProductCheck = VirtusizeKidRecommendationProductCheck(
+			json: productResponse.string,
+			productTypeName: product.productCheckData?.productTypeName
+		)
         mutableProduct.imageURL = imageURL
 
 		let isNewProduct = mutableProduct.externalId != lastUserSawProductExternalId
@@ -167,7 +173,8 @@ internal class VirtusizeRepository: NSObject { // swiftlint:disable:this type_bo
 	@MainActor
 	internal func fetchInitialData(
         externalProductId: String,
-        productId: Int?
+        productId: Int?,
+        kidRecommendationProductCheck: VirtusizeKidRecommendationProductCheck? = nil
     ) async -> VirtusizeServerProduct? {
 		guard let productId = productId else {
             return nil
@@ -177,15 +184,19 @@ internal class VirtusizeRepository: NSObject { // swiftlint:disable:this type_bo
         
 		async let i18nTask = fetchLocalization()
 
-		let serverStoreProduct = await serverStoreProductTask.success
+		let response = await serverStoreProductTask
 		productTypes = await VirtusizeAPIService.getProductTypesLocalAsync()
 		i18nLocalization = await i18nTask
 
-		guard let storeProduct = serverStoreProduct else {
+		guard let storeProduct = response.success else {
 			Virtusize.inPageError = (true, externalProductId)
             return nil
 		}
 
+		storeProduct.recommendationChartOrder = response.string.flatMap {
+			jsonObjectKeys(in: $0, at: ["storeProductMeta", "additionalInfo", "sizes"])
+		}
+		storeProduct.kidRecommendationProductCheck = kidRecommendationProductCheck
 		self.insertIntoProductSet(storeProduct)
 
 		guard productTypes != nil && i18nLocalization != nil else {

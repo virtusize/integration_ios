@@ -62,6 +62,27 @@ class VirtusizeServerProductAdditionalInfoTests: XCTestCase {
         XCTAssertEqual(storeProductAdditionalInfo?.brandSizing?.itemBrand, false)
     }
 
+    func testDecoding_shoeFieldsInCamelOrSnakeCase() {
+        let camel = try? JSONDecoder().decode(
+            VirtusizeServerProductAdditionalInfo.self,
+            from: Data("""
+            {"brand":"adidas","category":"sneakers","widthType":"wide","frontShape":"round","fit":"regular"}
+            """.utf8)
+        )
+        XCTAssertEqual(camel?.category?.value as? String, "sneakers")
+        XCTAssertEqual(camel?.widthType?.value as? String, "wide")
+        XCTAssertEqual(camel?.frontShape?.value as? String, "round")
+
+        let snake = try? JSONDecoder().decode(
+            VirtusizeServerProductAdditionalInfo.self,
+            from: Data("""
+            {"brand":"adidas","category":"sneakers","width_type":"wide","front_shape":"round","fit":"regular"}
+            """.utf8)
+        )
+        XCTAssertEqual(snake?.widthType?.value as? String, "wide")
+        XCTAssertEqual(snake?.frontShape?.value as? String, "round")
+    }
+
     func testDecoding_emptyJsonData_shouldReturnNil() {
         let storeProductAdditionalInfo = try? JSONDecoder().decode(
             VirtusizeServerProductAdditionalInfo.self,

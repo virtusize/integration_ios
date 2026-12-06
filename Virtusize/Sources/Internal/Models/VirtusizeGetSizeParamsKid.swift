@@ -24,6 +24,30 @@
 
 import Foundation
 
+/// PDC values used by the widget, read from the existing PDC result for this product.
+internal struct VirtusizeKidRecommendationProductCheck {
+	let brand: String?
+	let gender: String?
+	let productTypeName: String?
+	let sizeNames: [String]?
+
+	init(json: String?, productTypeName: String?) {
+		let response = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]
+		let data = response?["data"] as? [String: Any]
+		brand = data?["brand"] as? String
+		gender = data?["gender"] as? String
+		self.productTypeName = productTypeName
+		if let json, let sizes = data?["sizeNames"] as? [String: Any] {
+			let originalOrder = jsonObjectKeys(in: json, at: ["data", "sizeNames"]) ?? []
+			sizeNames = orderSizeKeys(Array(sizes.keys), preferredOrder: originalOrder)
+		} else if let sizes = data?["sizeNames"] as? [Any] {
+			sizeNames = sizes.indices.map(String.init)
+		} else {
+			sizeNames = nil
+		}
+	}
+}
+
 /// Parameters for the kids size recommendation API (`/kid`), matching the Aoyama widget payload.
 ///
 /// The `/kid` API result depends on the order of `sizeNames` and of the `size_measurements` keys,
@@ -73,35 +97,36 @@ internal struct VirtusizeGetSizeParamsKid {
 		// The web widget sends `additionalInfo.sizes` as-is (e.g. only height/bust/sleeve),
 		// not the full product size list, and omits it when `itemMeasurements` is false
 		let additionalInfo = storeProduct.storeProductMeta?.additionalInfo
-		let hasItemMeasurements = additionalInfo?.itemMeasurements ?? true
+		let hasItemMeasurements = additionalInfo?.itemMeasurements.map { $0.value as? Bool == true } ?? true
 		let sizes = hasItemMeasurements ? additionalInfo?.sizes : nil
 
 		let productSizeNames = storeProduct.sizes.compactMap { $0.name }.filter { !$0.isEmpty }
-		// The widget iterates a JavaScript object keyed by size name, so the sizes go out in that order
-		let sizeNames = (productSizeNames.isEmpty ? (sizes?.keys.sorted() ?? []) : productSizeNames)
-			.sortedLikeJavaScriptObjectKeys()
-		var sizeMeasurements: [(name: String, measurements: [String: Int?])]?
-		if let sizes = sizes {
-			// Sizes known to the product first, in the web widget's order, then any extra keys
-			let extraNames = sizes.keys.filter { !sizeNames.contains($0) }.sorted()
-			sizeMeasurements = (sizeNames + extraNames).compactMap { name in
-				sizes[name].map { (name: name, measurements: $0) }
-			}
+		let chartOrder = storeProduct.recommendationChartOrder ?? productSizeNames
+		let sizeMeasurements = sizes.map { sizes in
+			orderSizeKeys(
+				Array(sizes.keys), preferredOrder: chartOrder, matchSuffix: storeProduct.recommendationChartOrder == nil
+			).compactMap { name in sizes[name].map { (name: name, measurements: $0) } }
+		}
+		let productCheck = storeProduct.kidRecommendationProductCheck
+		let fallbackSizeNames: [String]
+		if productSizeNames.isEmpty {
+			fallbackSizeNames = sizeMeasurements?.map(\.name) ?? []
+		} else {
+			fallbackSizeNames = orderSizeKeys(productSizeNames, preferredOrder: productSizeNames)
 		}
 
 		product = Product(
-			brand: brand,
-			gender: gender,
-			productType: productType,
-			sizeNames: sizeNames,
+			brand: productCheck?.brand ?? brand,
+			gender: productCheck?.gender ?? gender,
+			productType: productCheck?.productTypeName ?? productType,
+			sizeNames: productCheck?.sizeNames ?? fallbackSizeNames,
 			sizeMeasurements: sizeMeasurements
 		)
 
-		let weight = userBodyProfile?.weight.flatMap { Double($0) }.map { Int($0.rounded()) }
 		user = User(
 			gender: userBodyProfile?.gender ?? "",
 			height: userBodyProfile?.height,
-			weight: weight,
+			weight: VirtusizeKidBodyProfile.roundedWeight(userBodyProfile?.weight),
 			age: userBodyProfile?.age,
 			bodyData: (userBodyProfile?.bodyData ?? [:]).compactMapValues { $0 }
 		)

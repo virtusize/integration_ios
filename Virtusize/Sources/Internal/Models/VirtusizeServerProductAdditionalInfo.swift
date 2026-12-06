@@ -38,26 +38,69 @@ internal class VirtusizeServerProductAdditionalInfo: Codable {
 	let style: String?
 	/// The brand sizing info
 	let brandSizing: VirtusizeBrandSizing?
-	/// Whether the `sizes` measurements should be used for the size recommendation (nil means yes)
-	let itemMeasurements: Bool?
+	/// An explicit JSON null is distinct from a missing flag for kids.
+	let itemMeasurements: VirtusizeAnyCodable?
+	let sizetable: VirtusizeAnyCodable?
+	let sizingRegion: VirtusizeAnyCodable?
+	let noVisor: VirtusizeAnyCodable?
+	let clientSizeOrder: VirtusizeAnyCodable?
+	let fitAdjust: VirtusizeAnyCodable?
+	/// Shoe category, such as `sneakers`
+	let category: VirtusizeAnyCodable?
+	/// Shoe last width, such as `wide`. The store API may send `widthType` or `width_type`
+	let widthType: VirtusizeAnyCodable?
+	/// Shoe toe shape, such as `round`. The store API may send `frontShape` or `front_shape`
+	let frontShape: VirtusizeAnyCodable?
 
 	private enum CodingKeys: String, CodingKey {
 		case brand, gender, sizes, modelInfo, fit, style, brandSizing, itemMeasurements
+		case category, widthType, frontShape, sizetable, sizingRegion, noVisor, clientSizeOrder, fitAdjust
+	}
+
+	private enum AlternateKeys: String, CodingKey {
+		case modelInfo = "model_info"
+		case itemMeasurements = "item_measurements"
+		case sizingRegion = "sizing_region"
+		case noVisor = "no_visor"
+		case clientSizeOrder = "client_size_order"
+		case fitAdjust = "fit_adjust"
+		case widthType = "width_type"
+		case frontShape = "front_shape"
 	}
 
 	required init(from decoder: Decoder) throws {
 		let values = try decoder.container(keyedBy: CodingKeys.self)
-		brand = try values.decode(String.self, forKey: .brand)
+		let alternate = try decoder.container(keyedBy: AlternateKeys.self)
+		guard !values.allKeys.isEmpty || !alternate.allKeys.isEmpty else {
+			throw DecodingError.keyNotFound(CodingKeys.brand, .init(
+				codingPath: decoder.codingPath,
+				debugDescription: "No product additional info fields"
+			))
+		}
+		brand = (try? values.decode(String.self, forKey: .brand)) ?? ""
 		gender = try? values.decode(String.self, forKey: .gender)
 		if let productSizes = try? values.decode([String: [String: Int?]].self, forKey: .sizes) {
 			sizes = productSizes
 		} else {
 			sizes = [:]
 		}
-		modelInfo = try? values.decode([String: VirtusizeAnyCodable].self, forKey: .modelInfo)
+		modelInfo = (try? values.decode([String: VirtusizeAnyCodable].self, forKey: .modelInfo))
+			?? (try? alternate.decode([String: VirtusizeAnyCodable].self, forKey: .modelInfo))
 		fit = try? values.decode(String.self, forKey: .fit)
 		style = try? values.decode(String.self, forKey: .style)
 		brandSizing = try? values.decode(VirtusizeBrandSizing.self, forKey: .brandSizing)
-		itemMeasurements = try? values.decode(Bool.self, forKey: .itemMeasurements)
+		func raw(_ key: CodingKeys, alternateKey: AlternateKeys) -> VirtusizeAnyCodable? {
+			(try? values.decode(VirtusizeAnyCodable.self, forKey: key))
+				?? (try? alternate.decode(VirtusizeAnyCodable.self, forKey: alternateKey))
+		}
+		itemMeasurements = raw(.itemMeasurements, alternateKey: .itemMeasurements)
+		sizetable = try? values.decode(VirtusizeAnyCodable.self, forKey: .sizetable)
+		sizingRegion = raw(.sizingRegion, alternateKey: .sizingRegion)
+		noVisor = raw(.noVisor, alternateKey: .noVisor)
+		clientSizeOrder = raw(.clientSizeOrder, alternateKey: .clientSizeOrder)
+		fitAdjust = raw(.fitAdjust, alternateKey: .fitAdjust)
+		category = try? values.decode(VirtusizeAnyCodable.self, forKey: .category)
+		widthType = raw(.widthType, alternateKey: .widthType)
+		frontShape = raw(.frontShape, alternateKey: .frontShape)
 	}
 }

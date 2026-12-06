@@ -27,28 +27,20 @@ import Foundation
 // swiftlint:disable:next line_length
 /// The structure that wraps the parameters for the API request to get the recommended size based on a user's body profile
 internal struct VirtusizeGetSizeParamsShoe: Codable {
-    /// The user body data
-    var bodyData: [String: [String: VirtusizeAnyCodable]] = [:]
-    /// The user's gender
-    var userGender: String = ""
-    /// The user's height
-    var userHeight: Int?
-    /// The user's weight, kept as the raw API string (e.g. "56.00") to match the web widget's payload
-    var userWeight: String?
-    /// The user's age
-    var userAge: Int?
-    /// The product name
-    var productName: String = ""
+    /// The payload region is fixed by the web widget, independently of the endpoint.
+    var region = "jp"
     /// The additional information about the product
     var additionalInfo: [String: VirtusizeAnyCodable] = [:]
+    /// The user body data, without predicted foot length and width
+    var bodyData: [String: [String: VirtusizeAnyCodable]] = [:]
+    /// The five web widget footwear fields.
+    var footwearData: [String: VirtusizeAnyCodable] = [:]
     /// The item sizes
     var itemSizesOrig: [String: [String: Int?]] = [:]
-    /// The product type
-    var productType: String
-    /// The external product ID
-    var extProductId: String
-    
-    var footwearData: [String: VirtusizeAnyCodable] = [:]
+    /// The user's gender
+    var userGender: String = ""
+    /// The product name
+    var productName: String = ""
 
     /// Initializes the VirtusizeGetSizeParamsShoe structure
     ///
@@ -57,73 +49,48 @@ internal struct VirtusizeGetSizeParamsShoe: Codable {
     ///   - storeProduct: The store product info in the type of `VirtusizeInternalProduct`
     ///   - userBodyProfile: The user body profile
     init(
-        productTypes: [VirtusizeProductType],
+        productTypes _: [VirtusizeProductType],
         storeProduct: VirtusizeServerProduct,
         userBodyProfile: VirtusizeUserBodyProfile?
-
     ) {
+        let info = storeProduct.storeProductMeta?.additionalInfo
+        itemSizesOrig = getItemSizesDict(storeProduct: storeProduct, sizeLabel: shoeSizeLabel)
         additionalInfo = [
-            "brand": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.brand ?? storeProduct.storeProductMeta?.brand ?? ""
-            ),
-            "fit": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.fit ?? "regular"
-            ),
-            "sizes": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.sizes ?? [:]
-            ),
-            "modelInfo": VirtusizeAnyCodable(getModelInfoDict(storeProduct: storeProduct)),
-            "gender": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.gender ?? "male"
-            ),
-            "style": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.style ?? "regular"
-            ),
+            "brand": VirtusizeAnyCodable(info?.brand.lowercased() ?? ""),
+            "fit": VirtusizeAnyCodable(info?.fit?.nonEmpty ?? "regular"),
+            "sizes": VirtusizeAnyCodable(snakeCaseSizeMeasurements(info?.sizes ?? [:], sizeLabel: shoeSizeLabel)),
+            "style": VirtusizeAnyCodable(info?.style ?? ""),
+            "gender": VirtusizeAnyCodable(info?.gender?.nonEmpty),
+            "item_measurements": info?.itemMeasurements?.snakeCasedRecommendationMetadata ?? VirtusizeAnyCodable(())
         ]
+        additionalInfo["category"] = info?.category?.snakeCasedRecommendationMetadata
+        additionalInfo["width_type"] = info?.widthType?.snakeCasedRecommendationMetadata
+        additionalInfo["front_shape"] = info?.frontShape?.snakeCasedRecommendationMetadata
+        additionalInfo["sizing_region"] = info?.sizingRegion?.snakeCasedRecommendationMetadata
+        additionalInfo["model_info"] = recommendationModelInfo(info)
         bodyData = getBodyDataDict(userBodyProfile: userBodyProfile)
-        itemSizesOrig = getItemSizesDict(storeProduct: storeProduct)
-        // The web widget sends these two keys; the encoder does not touch dictionary keys,
-        // so they must be snake_case literals here
-        additionalInfo["item_measurements"] = VirtusizeAnyCodable(!itemSizesOrig.isEmpty)
-        additionalInfo["fit_adjust"] = VirtusizeAnyCodable(nil as String?)
-        productType = ""
-        extProductId = storeProduct.externalId
-
-        if let index = productTypes.firstIndex(where: { $0.id == storeProduct.productType }) {
-            // The API returns camelCase names (e.g. "tShirt") while the web widget sends "t_shirt"
-            productType = camelCaseToSnakeCase(productTypes[index].name)
-        }
+        footwearData = footwearPayload(userBodyProfile?.footwearData ?? [:])
         userGender = userBodyProfile?.gender ?? ""
-        userHeight = userBodyProfile?.height
-        userWeight = userBodyProfile?.weight
-        userAge = userBodyProfile?.age
-        productName = storeProduct.name
-        footwearData = userBodyProfile?.footwearData ?? [:]
     }
 }
 
-// -- Helper functions
+private func footwearPayload(_ data: [String: VirtusizeAnyCodable]) -> [String: VirtusizeAnyCodable] {
+    func field(_ keys: String...) -> VirtusizeAnyCodable {
+        keys.lazy.compactMap { data[$0]?.ifJavaScriptTruthy }.first ?? VirtusizeAnyCodable("")
+    }
 
-/// Gets the dictionary of the model info
-private func getModelInfoDict(storeProduct: VirtusizeServerProduct) -> [String: Any]? {
-	var modelInfoDict: [String: Any] = [:]
-	if let modelInfo = storeProduct.storeProductMeta?.additionalInfo?.modelInfo {
-		for (name, measurement) in modelInfo {
-            let snakeKey = camelCaseToSnakeCase(name)
-			if let measurement = measurement.value as? Int {
-				modelInfoDict[snakeKey] = measurement as Int
-			} else if let measurement = measurement.value as? String {
-				modelInfoDict[snakeKey] = measurement as String
-			}
-		}
-	}
-	return modelInfoDict.isEmpty ? nil : modelInfoDict
+    let style = ["shoeStyle", "shoe_style", "type"]
+        .compactMap { (data[$0]?.value as? String)?.nonEmpty }
+        .first ?? "sneakers"
+    return [
+        "brand": field("brand"),
+        "size": field("size", "shoeSize", "shoe_size"),
+        "foot_width": field("footWidth", "foot_width"),
+        "toe_shape": field("toeShape", "toe_shape"),
+        "type": VirtusizeAnyCodable(style)
+    ]
 }
 
-private func camelCaseToSnakeCase(_ string: String) -> String {
-    let pattern = "([a-z0-9])([A-Z])"
-    let regex = try? NSRegularExpression(pattern: pattern, options: [])
-    let range = NSRange(location: 0, length: string.count)
-    let snake = regex?.stringByReplacingMatches(in: string, options: [], range: range, withTemplate: "$1_$2") ?? string
-    return snake.lowercased()
+internal func shoeSizeLabel(_ label: String) -> String {
+    label.replacingOccurrences(of: "&#46;", with: ".")
 }

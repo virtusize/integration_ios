@@ -209,7 +209,8 @@ public class Virtusize {
 
 			let serverProduct = await virtusizeRepository.fetchInitialData(
 				externalProductId: product.externalId,
-				productId: productWithPDCData.productCheckData?.productDataId
+				productId: productWithPDCData.productCheckData?.productDataId,
+				kidRecommendationProductCheck: productWithPDCData.kidRecommendationProductCheck
 			)
 
 			guard !Task.isCancelled else {

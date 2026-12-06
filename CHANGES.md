@@ -10,6 +10,9 @@ Use list notation, and following prefixes:
 - Bugfix - when fixing any major bug
 - Docs - for any improvement to documentation
 
+### Changes
+- Bugfix: Align apparel (`/item`), shoe (`/shoe`), and kids (`/kid`) recommendation request JSON with the Aoyama web widget.
+
 ### 2.12.42
 - Cleanup: CocoaPods support removed; the SDK is distributed through Swift Package Manager (and Carthage) only
 

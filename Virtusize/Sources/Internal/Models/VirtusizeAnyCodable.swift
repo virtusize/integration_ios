@@ -22,6 +22,8 @@
 //  THE SOFTWARE.
 //
 
+import Foundation
+
 internal struct VirtusizeAnyCodable {
 	public var value: Any
 
@@ -39,6 +41,8 @@ extension VirtusizeAnyCodable: Codable {
 			self.init(bool)
 		} else if let int = try? container.decode(Int.self) {
 			self.init(int)
+		} else if let double = try? container.decode(Double.self) {
+			self.init(double)
 		} else if let string = try? container.decode(String.self) {
 			self.init(string)
 		} else if let array = try? container.decode([VirtusizeAnyCodable].self) {
@@ -64,6 +68,8 @@ extension VirtusizeAnyCodable: Codable {
 			try container.encode(bool)
 		case let int as Int:
 			try container.encode(int)
+		case let double as Double:
+			try container.encode(double)
 		case let string as String:
 			try container.encode(string)
 		case let array as [Any?]:
@@ -78,4 +84,20 @@ extension VirtusizeAnyCodable: Codable {
 			throw EncodingError.invalidValue(self.value, context)
 		}
 	}
+}
+
+internal extension VirtusizeAnyCodable {
+	/// JavaScript truthiness for values read from product metadata.
+	var isJavaScriptTruthy: Bool {
+		switch value {
+		case is Void, is NSNull: return false
+		case let bool as Bool: return bool
+		case let int as Int: return int != 0
+		case let double as Double: return double != 0 && !double.isNaN
+		case let string as String: return !string.isEmpty
+		default: return true // Arrays and objects are truthy, even when empty.
+		}
+	}
+
+	var ifJavaScriptTruthy: VirtusizeAnyCodable? { isJavaScriptTruthy ? self : nil }
 }

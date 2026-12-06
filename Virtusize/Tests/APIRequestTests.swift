@@ -154,7 +154,7 @@ class APIRequestTests: XCTestCase {
             gender: "boy",
             age: 5,
             height: 1070,
-            weight: "17"
+            weight: "17.5"
         )
 
         let apiRequest = APIRequest.predictUserBodyMeasurements(kidBodyProfile: kidBodyProfile)
@@ -174,7 +174,7 @@ class APIRequestTests: XCTestCase {
         let json = try JSONSerialization.jsonObject(with: apiRequest!.httpBody!) as? [String: Any]
         XCTAssertEqual(json?["gender"] as? String, "boy")
         XCTAssertEqual((json?["height"] as? NSNumber)?.intValue, 1070)
-        XCTAssertEqual((json?["weight"] as? NSNumber)?.intValue, 17)
+        XCTAssertEqual((json?["weight"] as? NSNumber)?.intValue, 18)
         XCTAssertEqual((json?["age"] as? NSNumber)?.intValue, 5)
         XCTAssertEqual(json?.count, 4)
     }
@@ -201,28 +201,26 @@ class APIRequestTests: XCTestCase {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let actualParams = try? decoder.decode(VirtusizeGetSizeParams.self, from: apiRequest!.httpBody!)
         XCTAssertNotNil(actualParams)
-        XCTAssertEqual(actualParams?.items.first?.additionalInfo.count, 8)
-        XCTAssertEqual(actualParams?.items.first?.additionalInfo["item_measurements"]?.value as? Bool, true)
+        XCTAssertEqual(actualParams?.items.first?.additionalInfo.count, 7)
+        XCTAssertTrue(actualParams?.items.first?.additionalInfo["item_measurements"]?.value is Void)
         XCTAssertEqual(actualParams?.items.first?.additionalInfo["gender"]?.value as? String, "male")
-        let sizeOrder = (actualParams?.items.first?.additionalInfo["client_size_order"]?.value as? [Any])?
-            .compactMap { $0 as? String }
-        XCTAssertEqual(sizeOrder, ["35", "36", "37"])
+        XCTAssertNil(actualParams?.items.first?.additionalInfo["client_size_order"])
         let sizes = actualParams?.items.first?.additionalInfo["sizes"]?.value as? [String: Any]
         XCTAssertEqual((sizes?["37"] as? [String: Any])?["sleeve"] as? Int, 845)
         XCTAssertEqual((sizes?["37"] as? [String: Any])?["bust"] as? Int, 660)
         XCTAssertEqual((sizes?["36"] as? [String: Any])?["height"] as? Int, 750)
         XCTAssertEqual((sizes?["35"] as? [String: Any])?["bust"] as? Int, 630)
         XCTAssertEqual(
-            (actualParams?.items.first?.additionalInfo["modelInfo"]?.value as? [String: Any])?["size"] as? String,
+            (actualParams?.items.first?.additionalInfo["model_info"]?.value as? [String: Any])?["size"] as? String,
             "38"
         )
         XCTAssertEqual(
-            (actualParams?.items.first?.additionalInfo["modelInfo"]?.value as? [String: Any])?["hip"] as? Int,
+            (actualParams?.items.first?.additionalInfo["model_info"]?.value as? [String: Any])?["hip"] as? Int,
             85
         )
-        XCTAssertEqual(actualParams?.items.first?.additionalInfo["brand"]?.value as? String, "Virtusize")
+        XCTAssertEqual(actualParams?.items.first?.additionalInfo["brand"]?.value as? String, "virtusize")
         XCTAssertEqual(actualParams?.items.first?.additionalInfo["fit"]?.value as? String, "regular")
-        XCTAssertEqual(actualParams?.bodyData.count, 25)
+        XCTAssertEqual(actualParams?.bodyData.count, 27)
         XCTAssertEqual((actualParams?.bodyData["chest"])?["value"]?.value as? Int, 760)
         XCTAssertEqual((actualParams?.bodyData["bust"])?["value"]?.value as? Int, 755)
         XCTAssertEqual((actualParams?.bodyData["bra_country"])?["value"]?.value as? String, "")
@@ -232,7 +230,7 @@ class APIRequestTests: XCTestCase {
         XCTAssertEqual(actualParams?.items.first?.itemSizesOrig["36"]?["bust"], 645)
 		XCTAssertEqual(actualParams?.userGender, "female")
 		XCTAssertEqual(actualParams?.userHeight, 1630)
-		XCTAssertEqual(actualParams?.userWeight, 50.0)
+		XCTAssertEqual(actualParams?.userWeight, 50)
         XCTAssertNil(actualParams?.items.first?.fitAdjust)
 		XCTAssertEqual(actualParams?.items.first?.extProductId, TestFixtures.externalProductId)
         XCTAssertEqual(actualParams?.items.first?.productType, "jacket")
@@ -245,6 +243,26 @@ class APIRequestTests: XCTestCase {
         XCTAssertTrue(payload.contains("\"sizes\":{\"35\":"))
         assertSizeKeysInOrder(payload, objectKey: "item_sizes_orig")
         assertSizeKeysInOrder(payload, objectKey: "sizes")
+    }
+
+    func testGetBodyProfileRecommendedShoeSize_usesJapanPayloadWithoutChangingRouting() throws {
+        Virtusize.environment = .KOREA
+        let storeProduct = try XCTUnwrap(TestFixtures.getStoreProduct(productType: 17, gender: "male"))
+        let profile = try XCTUnwrap(TestFixtures.getUserBodyProfile())
+        let request = try XCTUnwrap(APIRequest.getBodyProfileRecommendedShoeSize(
+            productTypes: [], storeProduct: storeProduct, userBodyProfile: profile
+        ))
+        XCTAssertEqual(request.url?.absoluteString, "https://size-recommendation.virtusize.kr/shoe")
+        XCTAssertEqual(request.httpMethod, APIMethod.post.rawValue)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-vs-bid"), UserDefaultsHelper.current.identifier)
+        let data = try XCTUnwrap(request.httpBody)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["region"] as? String, "jp")
+        XCTAssertEqual(json["product_name"] as? String, "")
+        XCTAssertEqual((json["body_data"] as? [String: Any])?.count, 27)
+        let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+        assertSizeKeysInOrder(text, objectKey: "item_sizes_orig")
+        assertSizeKeysInOrder(text, objectKey: "sizes")
     }
 
     func testGetBodyProfileRecommendedKidSize_expectedHeadersAndHttpBody() throws {

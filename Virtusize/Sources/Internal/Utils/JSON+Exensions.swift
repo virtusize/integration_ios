@@ -125,34 +125,99 @@ internal indirect enum OrderedJSONValue {
 	}
 }
 
-/// Re-serializes JSON so `item_sizes_orig` and `additional_info.sizes` follow `client_size_order`.
-/// `JSONEncoder` stores those maps in a dictionary, and the size API walks that order when fit scores tie.
-internal func jsonWithOrderedSizeMaps(_ data: Data) -> Data? {
-	guard let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
+/// Reads ordered object keys from an already-validated response. Foundation's keyed decoders
+/// discard source order, which matters for size charts and PDC size names.
+internal func jsonObjectKeys(in json: String, at path: [String]) -> [String]? {
+	guard let jsonStructurePattern else { return nil }
+	let range = NSRange(json.startIndex..<json.endIndex, in: json)
+	let tokens = jsonStructurePattern.matches(in: json, range: range).compactMap {
+		Range($0.range, in: json).map { json[$0] }
+	}
+
+	func members(at start: Int) -> [(String, Int)]? {
+		guard start < tokens.count, tokens[start] == "{" else { return nil }
+		var depth = 1
+		var members: [(String, Int)] = []
+		for index in (start + 1)..<tokens.count {
+			switch tokens[index] {
+			case "{", "[": depth += 1
+			case "}", "]": depth -= 1
+			default:
+				if depth == 1, tokens[index].first == "\"", index + 2 < tokens.count, tokens[index + 1] == ":",
+				   let key = try? JSONDecoder().decode(String.self, from: Data(tokens[index].utf8)) {
+					members.append((key, index + 2))
+				}
+			}
+			if depth == 0 { return members }
+		}
 		return nil
 	}
-	return OrderedJSONValue.fromJSONObject(object).serialized.data(using: .utf8)
+
+	var start = 0
+	for name in path {
+		guard let index = members(at: start)?.last(where: { $0.0 == name })?.1 else { return nil }
+		start = index
+	}
+	return members(at: start)?.map { $0.0 }
+}
+
+private let jsonStructurePattern = try? NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|[{}\[\]:,]|[^{}\[\]:,"\s]+"#)
+
+/// Re-serializes the recommendation charts in JavaScript key order. Known source orders
+/// are supplied separately from payload metadata so no synthetic `client_size_order` is needed.
+internal func jsonWithOrderedSizeMaps(
+	_ data: Data,
+	itemSizeOrder: [String]? = nil,
+	additionalSizeOrder: [String]? = nil
+) -> Data? {
+	guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+
+	func chart(_ value: Any, order: [String], matchSuffix: Bool = false) -> OrderedJSONValue {
+		guard let map = value as? [String: Any] else { return .fromJSONObject(value) }
+		let keys = orderSizeKeys(Array(map.keys), preferredOrder: order, matchSuffix: matchSuffix)
+		return .object(keys.map { ($0, .fromJSONObject(map[$0]!)) })
+	}
+
+	func recommendation(_ item: [String: Any]) -> OrderedJSONValue {
+		let info = item["additional_info"] as? [String: Any] ?? [:]
+		let clientOrder = info["client_size_order"] as? [String] ?? []
+		return .object(item.map { key, value in
+			switch key {
+			case "item_sizes_orig":
+				return (key, chart(value, order: itemSizeOrder ?? clientOrder))
+			case "additional_info":
+				return (key, .object(info.map { infoKey, child in
+					guard infoKey == "sizes" else { return (infoKey, .fromJSONObject(child)) }
+					let order = additionalSizeOrder ?? (clientOrder + (itemSizeOrder ?? []))
+					return (infoKey, chart(child, order: order, matchSuffix: additionalSizeOrder == nil))
+				}))
+			default:
+				return (key, .fromJSONObject(value))
+			}
+		})
+	}
+
+	let result: OrderedJSONValue
+	if object["items"] is [[String: Any]] {
+		result = .object(object.map { key, value in
+			if key == "items", let items = value as? [[String: Any]] {
+				return (key, .array(items.map(recommendation)))
+			}
+			return (key, .fromJSONObject(value))
+		})
+	} else {
+		result = recommendation(object)
+	}
+	return Data(result.serialized.utf8)
 }
 
 extension OrderedJSONValue {
-	/// Rebuilds a `JSONSerialization` value. Size charts are emitted in `client_size_order`.
-	/// Names such as `XS` follow `J/XS`. Integer names such as `2430` follow JavaScript key order,
-	/// which is how `client_size_order` is built. Every other object keeps the parsed key order.
-	static func fromJSONObject(_ value: Any, sizeOrder: [String]? = nil) -> OrderedJSONValue {
+	static func fromJSONObject(_ value: Any) -> OrderedJSONValue {
 		if value is NSNull {
 			return .null
 		}
 		if let dictionary = value as? [String: Any] {
-			let keys = sizeOrder.map { orderSizeKeys(Array(dictionary.keys), clientOrder: $0) }
-				?? Array(dictionary.keys)
-			let nestedOrder = clientSizeOrder(in: dictionary)
-			return .object(keys.map { key in
-				guard let child = dictionary[key] else {
-					return (key, .null)
-				}
-				let childOrder = (key == "item_sizes_orig" || key == "sizes") ? (nestedOrder ?? sizeOrder) : nil
-				return (key, fromJSONObject(child, sizeOrder: childOrder))
-			})
+			return .object(dictionary.map { ($0.key, fromJSONObject($0.value)) })
 		}
 		if let array = value as? [Any] {
 			return .array(array.map { fromJSONObject($0) })
@@ -164,47 +229,25 @@ extension OrderedJSONValue {
 			if CFGetTypeID(number) == CFBooleanGetTypeID() {
 				return .bool(number.boolValue)
 			}
-			let double = number.doubleValue
-			if double.rounded() == double, double >= Double(Int.min), double <= Double(Int.max) {
-				return .int(number.intValue)
+			if let integer = Int(number.stringValue) {
+				return .int(integer)
 			}
-			return .double(double)
+			return .double(number.doubleValue)
 		}
 		return .null
 	}
 }
 
-/// `client_size_order` on this object, or on its `additional_info`.
-private func clientSizeOrder(in dictionary: [String: Any]) -> [String]? {
-	if let order = stringList(dictionary["client_size_order"]) {
-		return order
-	}
-	if let info = dictionary["additional_info"] as? [String: Any] {
-		return stringList(info["client_size_order"])
-	}
-	return nil
-}
-
-private func stringList(_ value: Any?) -> [String]? {
-	if let strings = value as? [String] {
-		return strings
-	}
-	guard let values = value as? [Any] else { return nil }
-	let strings = values.compactMap { $0 as? String }
-	return strings.count == values.count ? strings : nil
-}
-
-/// Size-chart key order. Exact names win. `XS` is matched to `J/XS` by the longest suffix.
-private func orderSizeKeys(_ keys: [String], clientOrder: [String]) -> [String] {
+/// Exact names win; when inferring metadata order, `XS` can follow the catalog's `J/XS`.
+internal func orderSizeKeys(_ keys: [String], preferredOrder: [String], matchSuffix: Bool = false) -> [String] {
 	var remaining = Set(keys)
 	var ordered: [String] = []
-	for name in clientOrder {
-		guard let match = bestSizeKey(in: remaining, for: name) else { continue }
+	for name in preferredOrder {
+		let key = matchSuffix ? bestSizeKey(in: remaining, for: name) : name
+		guard let match = key, remaining.remove(match) != nil else { continue }
 		ordered.append(match)
-		remaining.remove(match)
 	}
-	ordered.append(contentsOf: Array(remaining).sortedLikeJavaScriptObjectKeys())
-	return ordered
+	return (ordered + remaining.sorted()).sortedLikeJavaScriptObjectKeys()
 }
 
 private func bestSizeKey(in keys: Set<String>, for clientName: String) -> String? {
@@ -212,6 +255,6 @@ private func bestSizeKey(in keys: Set<String>, for clientName: String) -> String
 		return clientName
 	}
 	return keys
-		.filter { clientName.hasSuffix("/\($0)") || clientName.hasSuffix($0) }
+		.filter { clientName.hasSuffix("/\($0)") }
 		.max { $0.count < $1.count }
 }

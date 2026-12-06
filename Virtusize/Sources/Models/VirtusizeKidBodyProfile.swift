@@ -60,15 +60,12 @@ public class VirtusizeKidBodyProfile: Codable {
 
 	/// Age, height and weight are present so kids size can be predicted
 	var hasKidPredictInputs: Bool {
-		guard let age = age, let height = height, let weight = weight, Int(weight) != nil else {
-			return false
-		}
-		return age > 0 && height > 0 && !weight.isEmpty
+		return (age ?? 0) > 0 && (height ?? 0) > 0 && Self.roundedWeight(weight) != nil
 	}
 
 	/// Payload for `user-body-measurements-predict` (gender, height mm, weight kg, age)
 	func predictParams() -> [String: Any]? {
-		guard hasKidPredictInputs, let age = age, let height = height, let weight = weight, let weightKg = Int(weight) else {
+		guard let age, age > 0, let height, height > 0, let weightKg = Self.roundedWeight(weight) else {
 			return nil
 		}
 		let gender = self.gender.isEmpty ? Self.defaultKidsGender : self.gender
@@ -78,6 +75,14 @@ public class VirtusizeKidBodyProfile: Codable {
 			"weight": weightKg,
 			"age": age
 		]
+	}
+
+	/// Match Kotlin's decimal fallback: nearest integer, with ties toward positive infinity.
+	static func roundedWeight(_ weight: String?) -> Int? {
+		guard let weight = weight?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+		if let integer = Int32(weight) { return Int(integer) }
+		guard let decimal = Double(weight), !decimal.isNaN else { return nil }
+		return Int(max(Double(Int32.min), min(Double(Int32.max), floor(decimal + 0.5))))
 	}
 
 	/// The cached kids profile, if one has been stored

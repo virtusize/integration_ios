@@ -46,6 +46,10 @@ public class VirtusizeServerProduct: Codable {
 	/// The additional data of type `VirtusizeServerProductMeta`  represents the product
 	let storeProductMeta: VirtusizeServerProductMeta?
 
+	/// Request-only metadata, kept out of the product's Codable representation.
+	var recommendationChartOrder: [String]?
+	var kidRecommendationProductCheck: VirtusizeKidRecommendationProductCheck?
+
     private lazy var imageSize: Int = Int(VirtusizeProductImageView.circleImageSize * pow(UIScreen.main.scale, 2))
 
 	/// The Cloudinary image URL string based on the cloudinary public ID

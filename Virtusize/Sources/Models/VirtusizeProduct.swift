@@ -39,6 +39,8 @@ public class VirtusizeProduct: Codable {
 
 	/// The product data from the response of the `productCheck` request
 	internal var productCheckData: VirtusizeProductCheckData?
+	/// PDC metadata used only to build the native kids recommendation payload.
+	internal var kidRecommendationProductCheck: VirtusizeKidRecommendationProductCheck?
 
 	/// The product data as a `JSONObject`
 	internal var jsonObject: JSONObject? {

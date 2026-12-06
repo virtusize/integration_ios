@@ -280,7 +280,11 @@ extension APIRequest {
 		let encoder = JSONEncoder()
 		encoder.keyEncodingStrategy = .convertToSnakeCase
 		guard let encoded = try? encoder.encode(params),
-		      let jsonData = jsonWithOrderedSizeMaps(encoded) else {
+		      let jsonData = jsonWithOrderedSizeMaps(
+		        encoded,
+		        itemSizeOrder: storeProduct.sizes.map { $0.name ?? "undefined" },
+		        additionalSizeOrder: storeProduct.recommendationChartOrder
+		      ) else {
 		    return nil
 		}
 
@@ -315,9 +319,12 @@ extension APIRequest {
         
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
-        guard let jsonData = try? encoder.encode(
-            params
-        ) else {
+        guard let encoded = try? encoder.encode(params),
+              let jsonData = jsonWithOrderedSizeMaps(
+                encoded,
+                itemSizeOrder: storeProduct.sizes.map { shoeSizeLabel($0.name ?? "undefined") },
+                additionalSizeOrder: storeProduct.recommendationChartOrder?.map(shoeSizeLabel)
+              ) else {
             return nil
         }
         

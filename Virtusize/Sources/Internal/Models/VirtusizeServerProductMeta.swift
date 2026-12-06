@@ -41,7 +41,7 @@ internal class VirtusizeServerProductMeta: Codable {
 		let values = try decoder.container(keyedBy: CodingKeys.self)
 		id = try values.decode(Int.self, forKey: .id)
 		additionalInfo = try? values.decode(VirtusizeServerProductAdditionalInfo.self, forKey: .additionalInfo)
-		brand = try values.decode(String.self, forKey: .brand)
+		brand = (try? values.decode(String.self, forKey: .brand)) ?? ""
 		gender = try? values.decode(String.self, forKey: .gender)
 	}
 }

@@ -33,11 +33,11 @@ internal struct VirtusizeGetSizeParams: Codable {
     /// The user's gender
     var userGender: String = ""
     /// The user's height
-    var userHeight: Int?
-    /// The user's weight as a number, matching the web widget (`57`, not `"57.00"`)
-    var userWeight: Double?
+    var userHeight: Int
+    /// The widget parses the integer prefix of the cached weight.
+    var userWeight: Int
     /// The user's age
-    var userAge: Int?
+    var userAge: Int
     /// The user's items
     var items: [VirtusizeGetSizeItemsParam]
 
@@ -53,55 +53,42 @@ internal struct VirtusizeGetSizeParams: Codable {
         userBodyProfile: VirtusizeUserBodyProfile?
 
     ) {
-       var additionalInfo: [String: VirtusizeAnyCodable] = [
+        let meta = storeProduct.storeProductMeta
+        let info = meta?.additionalInfo
+        var additionalInfo: [String: VirtusizeAnyCodable] = [
             "brand": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.brand ?? storeProduct.storeProductMeta?.brand ?? ""
+                (info?.brand.nonEmpty ?? meta?.brand ?? "").lowercased()
             ),
-            "fit": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.fit ?? "regular"
-            ),
-            "sizes": VirtusizeAnyCodable(
-                snakeCaseSizeMeasurements(storeProduct.storeProductMeta?.additionalInfo?.sizes ?? [:])
-            ),
-            "gender": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.gender ?? "male"
-            ),
-            "style": VirtusizeAnyCodable(
-                storeProduct.storeProductMeta?.additionalInfo?.style ?? "regular"
-            )
+            "fit": VirtusizeAnyCodable(info?.fit?.nonEmpty ?? "regular"),
+            "sizes": VirtusizeAnyCodable(snakeCaseSizeMeasurements(info?.sizes ?? [:])),
+            "gender": VirtusizeAnyCodable(info?.gender?.nonEmpty ?? meta?.gender?.nonEmpty),
+            "style": VirtusizeAnyCodable(info?.style ?? ""),
+            "item_measurements": info?.itemMeasurements?.snakeCasedRecommendationMetadata ?? VirtusizeAnyCodable(())
         ]
-        
-        if let modelInfo = getModelInfoDict(storeProduct: storeProduct) {
-            additionalInfo["modelInfo"] = VirtusizeAnyCodable(modelInfo)
-        }
+        additionalInfo["model_info"] = recommendationModelInfo(info)
+        additionalInfo["sizetable"] = info?.sizetable?.ifJavaScriptTruthy?.snakeCasedRecommendationMetadata
+        additionalInfo["sizing_region"] = info?.sizingRegion?.ifJavaScriptTruthy?.snakeCasedRecommendationMetadata
+        additionalInfo["no_visor"] = info?.noVisor?.ifJavaScriptTruthy?.snakeCasedRecommendationMetadata
+        additionalInfo["client_size_order"] = info?.clientSizeOrder?.ifJavaScriptTruthy?.snakeCasedRecommendationMetadata
+
         bodyData = getBodyDataDict(userBodyProfile: userBodyProfile)
-        let itemSizesOrig = getItemSizesDict(storeProduct: storeProduct)
-        // The web widget sends these keys; the encoder does not touch dictionary keys,
-        // so they must be snake_case literals here
-        additionalInfo["item_measurements"] = VirtusizeAnyCodable(!itemSizesOrig.isEmpty)
-        // Without this order the API walks `item_sizes_orig` in dictionary order and can return a different size
-        let sizeOrder: [Any?] = storeProduct.sizes
-            .compactMap { $0.name }
-            .filter { !$0.isEmpty }
-            .sortedLikeJavaScriptObjectKeys()
-            .map { $0 as Any? }
-        additionalInfo["client_size_order"] = VirtusizeAnyCodable(sizeOrder)
         var productType = ""
         if let index = productTypes.firstIndex(where: { $0.id == storeProduct.productType }) {
             // The API returns camelCase names (e.g. "tShirt") while the web widget sends "t_shirt"
             productType = camelCaseToSnakeCase(productTypes[index].name)
         }
         userGender = userBodyProfile?.gender ?? ""
-        userHeight = userBodyProfile?.height
-        userWeight = userBodyProfile?.weight.flatMap(Double.init)
-        userAge = userBodyProfile?.age
+        userHeight = userBodyProfile?.height ?? 0
+        userWeight = integerPrefix(userBodyProfile?.weight) ?? 0
+        userAge = userBodyProfile?.age ?? 0
 
         items = [
             VirtusizeGetSizeItemsParam(
                 additionalInfo: additionalInfo,
-                itemSizesOrig: itemSizesOrig,
+                itemSizesOrig: getItemSizesDict(storeProduct: storeProduct),
                 productType: productType,
-                extProductId: storeProduct.externalId
+                extProductId: storeProduct.externalId,
+                fitAdjust: info?.fitAdjust?.ifJavaScriptTruthy?.snakeCasedRecommendationMetadata
             )
         ]
 
@@ -110,82 +97,91 @@ internal struct VirtusizeGetSizeParams: Codable {
 
 // -- Helper functions
 
-/// Gets the dictionary of the model info
-private func getModelInfoDict(storeProduct: VirtusizeServerProduct) -> [String: Any]? {
-	var modelInfoDict: [String: Any] = [:]
-	if let modelInfo = storeProduct.storeProductMeta?.additionalInfo?.modelInfo {
-		for (name, measurement) in modelInfo {
-            let snakeKey = camelCaseToSnakeCase(name)
-			if let measurement = measurement.value as? Int {
-				modelInfoDict[snakeKey] = measurement as Int
-			} else if let measurement = measurement.value as? String {
-				modelInfoDict[snakeKey] = measurement as String
-			}
-		}
-	}
-	return modelInfoDict.isEmpty ? nil : modelInfoDict
+internal extension String {
+	var nonEmpty: String? { isEmpty ? nil : self }
 }
 
-/// Gets the dictionary of the user body data
+internal extension VirtusizeAnyCodable {
+	/// Aoyama recurses through objects and arrays in metadata. Keep this out of the
+	/// general encoder and the size-chart builders so labels and other requests are unchanged.
+	var snakeCasedRecommendationMetadata: VirtusizeAnyCodable {
+		func convert(_ value: Any) -> Any {
+			if let object = value as? [String: Any] {
+				return Dictionary(
+					object.map { (camelCaseToSnakeCase($0.key), convert($0.value)) },
+					uniquingKeysWith: { first, _ in first }
+				)
+			}
+			if let array = value as? [Any] {
+				return array.map(convert)
+			}
+			return value
+		}
+		return VirtusizeAnyCodable(convert(value))
+	}
+}
+
+internal func recommendationModelInfo(_ info: VirtusizeServerProductAdditionalInfo?) -> VirtusizeAnyCodable? {
+	guard let modelInfo = info?.modelInfo, modelInfo["height"]?.isJavaScriptTruthy == true,
+	      modelInfo["size"]?.isJavaScriptTruthy == true else { return nil }
+	return VirtusizeAnyCodable(modelInfo.mapValues(\.value)).snakeCasedRecommendationMetadata
+}
+
+private func integerPrefix(_ weight: String?) -> Int? {
+	guard let weight = weight?.trimmingCharacters(in: .whitespacesAndNewlines),
+	      let prefix = weight.range(of: "^[+-]?(?:0[xX][0-9a-fA-F]+|[0-9]+)", options: .regularExpression)
+	else { return nil }
+	let number = weight[prefix]
+	let sign = number.first == "-" ? "-" : ""
+	let digits = number.dropFirst(number.first == "-" || number.first == "+" ? 1 : 0)
+	if digits.lowercased().hasPrefix("0x") {
+		return Int(sign + digits.dropFirst(2), radix: 16)
+	}
+	return Int(number)
+}
+
+/// The 27 recommendation keys come from Aoyama's BODY_DATA_KEYS, not the profile's key set.
 internal func getBodyDataDict(
 	userBodyProfile: VirtusizeUserBodyProfile?
 ) -> [String: [String: VirtusizeAnyCodable]] {
-	var bodyDataDict: [String: [String: VirtusizeAnyCodable]] = [:]
-	if let bodyData = userBodyProfile?.bodyData {
-		for (name, measurement) in bodyData {
-            let snakeKey = camelCaseToSnakeCase(name)
-			if let measurement = measurement {
-				bodyDataDict[snakeKey] = measurementEntry(aoyamaMillimeters(measurement, key: snakeKey))
-				if snakeKey == "bust" {
-					// Aoyama stores chest as the rounded bust and leaves bust itself unrounded
-					bodyDataDict["chest"] = measurementEntry(aoyamaMillimeters(measurement, key: "chest"))
-				}
-			}
-		}
+	let bodyData = userBodyProfile?.bodyData ?? [:]
+	var result: [String: [String: VirtusizeAnyCodable]] = [:]
+	for name in aoyamaBodyMeasurements {
+		let key = camelCaseToSnakeCase(name)
+		let source = name == "chest" ? "bust" : name
+		let measurement = (bodyData[source] ?? nil) ?? (bodyData[camelCaseToSnakeCase(source)] ?? nil) ?? 0
+		result[key] = measurementEntry(aoyamaMillimeters(measurement, key: key))
 	}
-
-    if let braSize = userBodyProfile?.braSize {
-        for (name, anyCodable) in braSize {
-            let snakeKey = camelCaseToSnakeCase(name)
-            if let anyCodable = anyCodable {
-                if snakeKey == "band" {
-                    if let bandValue = anyCodable.value as? Int {
-                        bodyDataDict["bra_\(snakeKey)"] = measurementEntry(bandValue * 10, predicted: false)
-                    }
-                } else {
-                    bodyDataDict["bra_\(snakeKey)"] = [
-                        "value": anyCodable,
-                        "predicted": VirtusizeAnyCodable(false)
-                    ]
-                }
-            }
-        }
-    }
-	if userBodyProfile != nil {
-		// Aoyama always sends these, including when the profile has no bra size
-		if bodyDataDict["bra_country"] == nil {
-			bodyDataDict["bra_country"] = measurementEntry("", predicted: false)
-		}
-		if bodyDataDict["bra_cup"] == nil {
-			bodyDataDict["bra_cup"] = measurementEntry("", predicted: false)
-		}
-		if bodyDataDict["bra_band"] == nil {
-			bodyDataDict["bra_band"] = measurementEntry(0, predicted: false)
-		}
+	let bra = userBodyProfile?.braSize
+	let country = (bra?["country"] ?? nil)?.value as? String ?? ""
+	let cup = (bra?["cup"] ?? nil)?.value as? String ?? ""
+	let band = (bra?["band"] ?? nil)?.value
+	let bandValue: Any
+	if let bandText = (band as? String)?.nonEmpty {
+		bandValue = bandText
+	} else {
+		bandValue = ((band as? Double) ?? (band as? Int).map(Double.init) ?? 0) * 10
 	}
-	return bodyDataDict
+	result["bra_country"] = measurementEntry(country, predicted: false)
+	result["bra_cup"] = measurementEntry(cup, predicted: false)
+	result["bra_band"] = measurementEntry(bandValue, predicted: false)
+	return result
 }
 
-/// Aoyama `parseBodyMeasurements` divides every measurement by 10. These names are also
-/// `Math.round`ed, which is nearest 10 mm. Every other measurement, including ones the
-/// profile JSON adds later, is sent unchanged.
+private let aoyamaBodyMeasurements = [
+	"shoulder", "bicep", "chest", "waist", "hip", "thigh", "inseam", "bust", "neck", "rise", "sleeve",
+	"hipWidth", "bustWidth", "hipHeight", "headHeight", "kneeHeight", "waistWidth", "waistHeight",
+	"armpitHeight", "sleeveLength", "shoulderWidth", "shoulderHeight", "ankleHeight", "underbust"
+]
+
+/// Aoyama rounds these measurements to centimeters, then sends millimeters.
 private let aoyamaRoundedBodyMeasurements: Set<String> = [
 	"shoulder", "bicep", "chest", "waist", "hip", "thigh", "inseam"
 ]
 
 private func aoyamaMillimeters(_ millimeters: Int, key: String) -> Int {
 	guard aoyamaRoundedBodyMeasurements.contains(key) else { return millimeters }
-	return (millimeters + 5) / 10 * 10
+	return Int(exactly: floor(Double(millimeters) / 10 + 0.5) * 10) ?? millimeters
 }
 
 private func measurementEntry(_ value: Any, predicted: Bool = true) -> [String: VirtusizeAnyCodable] {
@@ -198,16 +194,17 @@ private func measurementEntry(_ value: Any, predicted: Bool = true) -> [String: 
 /// `additionalInfo.sizes` arrives with camelCase measurement names (`frontRise`).
 /// The web widget sends those names in snake_case (`front_rise`).
 /// Returned as `[String: Any?]` so `VirtusizeAnyCodable` encodes the nested maps.
-private func snakeCaseSizeMeasurements(
-	_ sizes: [String: [String: Int?]]
+internal func snakeCaseSizeMeasurements(
+	_ sizes: [String: [String: Int?]],
+	sizeLabel: (String) -> String = { $0 }
 ) -> [String: Any?] {
 	var result: [String: Any?] = [:]
 	for (sizeName, measurements) in sizes {
 		var measurementPayload: [String: Any?] = [:]
 		for (key, value) in measurements {
-			measurementPayload[camelCaseToSnakeCase(key)] = value
+			measurementPayload[camelCaseToSnakeCase(key)] = .some(value)
 		}
-		result[sizeName] = measurementPayload
+		result[sizeLabel(sizeName)] = measurementPayload
 	}
 	return result
 }
@@ -215,10 +212,13 @@ private func snakeCaseSizeMeasurements(
 /// Gets the dictionary of the store product size info
 /// Measurement names arrive camelCase from the store-products API (e.g. "bustRound"),
 /// but the get-size API expects the web widget's snake_case names ("bust_round")
-internal func getItemSizesDict(storeProduct: VirtusizeServerProduct) -> [String: [String: Int?]] {
+internal func getItemSizesDict(
+	storeProduct: VirtusizeServerProduct,
+	sizeLabel: (String) -> String = { $0 }
+) -> [String: [String: Int?]] {
 	var itemSizesDict: [String: [String: Int?]] = [:]
 	for productSize in storeProduct.sizes {
-		itemSizesDict[productSize.name ?? ""] = Dictionary(
+		itemSizesDict[sizeLabel(productSize.name ?? "undefined")] = Dictionary(
 			productSize.measurements.map { (camelCaseToSnakeCase($0.key), $0.value) },
 			uniquingKeysWith: { first, _ in first }
 		)
@@ -226,10 +226,6 @@ internal func getItemSizesDict(storeProduct: VirtusizeServerProduct) -> [String:
 	return itemSizesDict
 }
 
-private func camelCaseToSnakeCase(_ string: String) -> String {
-    let pattern = "([a-z0-9])([A-Z])"
-    let regex = try? NSRegularExpression(pattern: pattern, options: [])
-    let range = NSRange(location: 0, length: string.count)
-    let snake = regex?.stringByReplacingMatches(in: string, options: [], range: range, withTemplate: "$1_$2") ?? string
-    return snake.lowercased()
+internal func camelCaseToSnakeCase(_ string: String) -> String {
+	string.replacingOccurrences(of: "[A-Z]", with: "_$0", options: .regularExpression).lowercased()
 }
