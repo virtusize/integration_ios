@@ -329,6 +329,35 @@ internal class VirtusizeRepository: NSObject { // swiftlint:disable:this type_bo
 		return result
 	}
 
+	/// Pending removal of the cached user session after a store change.
+	/// `updateUserSession` waits for it, so it never reads the previous store's session.
+	private var storeResetTask: Task<Void, Never>?
+
+	/// Drops everything that was fetched for the previous store: store products, the user session,
+	/// user products, recommendations, the store info used for store specific i18n texts, and the
+	/// cached body profile responses.
+	/// Called when the API key or the environment changes. Tokens and the kids inputs stay.
+	internal func clearStoreData() {
+		serverStoreProductSet = []
+		lastProductOnVirtusizeWebView = nil
+		lastUserSawProductExternalId = nil
+
+		userSessionResponse = ""
+		hasSessionBodyMeasurement = false
+		userProducts = nil
+		userBodyProfile = nil
+		sizeComparisonRecommendedSize = nil
+		bodyProfileRecommendedSize = nil
+		invalidateApiBodyProfileCache()
+
+		store = nil
+		shouldReloadStoreI18n = true
+
+		storeResetTask = Task {
+			await ExpiringCache.shared.clear(UserSessionInfo.self)
+		}
+	}
+
 	/// Clear user session and the data related to size recommendations
 	internal func clearUserData() async {
 		UserDefaultsHelper.current.authToken = ""
@@ -348,6 +377,7 @@ internal class VirtusizeRepository: NSObject { // swiftlint:disable:this type_bo
 
 	/// Updates the user session by calling the session API
 	internal func updateUserSession(forceUpdate: Bool) async {
+		await storeResetTask?.value
 		let ttl: TimeInterval = forceUpdate ? .zero : .short
 		let userSessionInfoResponse = try? await ExpiringCache.shared.getOrFetch(UserSessionInfo.self, ttl: ttl) {
 			await VirtusizeAPIService.getUserSessionInfoAsync()

@@ -33,6 +33,9 @@ public class Virtusize {
 	public static var APIKey: String? {
 		didSet {
 			_ = virtusizeSentryTracker
+			if oldValue != nil, oldValue != APIKey {
+				resetStoreData()
+			}
 		}
 	}
 
@@ -44,7 +47,14 @@ public class Virtusize {
 	}
 
 	/// The Virtusize environment that defaults to the `GLOBAL` domain
-	public static var environment = VirtusizeEnvironment.GLOBAL
+	public static var environment = VirtusizeEnvironment.GLOBAL {
+		didSet {
+			// Before the API key is set nothing has been fetched yet
+			if APIKey != nil, oldValue != environment {
+				resetStoreData()
+			}
+		}
+	}
 
 	/// The Virtusize parameter object contains the parameters to be passed to the Virtusize web app
 	public static var params: VirtusizeParams? = VirtusizeParamsBuilder().build()
@@ -73,6 +83,20 @@ public class Virtusize {
 
 	/// Tracks the last product ID loaded to detect product changes for session tracking
 	private static var lastLoadedProductId: String?
+
+	/// Drops everything fetched for the previous store when the API key or the environment changes.
+	/// A load still running for the previous store is cancelled, so it cannot write its results back.
+	private static func resetStoreData() {
+		loadProductTaskLock.lock()
+		loadProductTask?.cancel()
+		loadProductTask = nil
+		lastLoadedProductId = nil
+		loadProductTaskLock.unlock()
+
+		APICache.shared.currentStoreId = nil
+		sizeRecData = nil
+		virtusizeRepository.clearStoreData()
+	}
 
 	/// Lazy reference to the Sentry tracker singleton
 	private static var virtusizeSentryTracker = VirtusizeSentryTracker.shared

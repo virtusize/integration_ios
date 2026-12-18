@@ -10,6 +10,9 @@ Use list notation, and following prefixes:
 - Bugfix - when fixing any major bug
 - Docs - for any improvement to documentation
 
+### Changes:
+- Fix: reset caches on the store environment and API Key switch
+
 ### 2.12.43
 - Bugfix: Align apparel (`/item`), shoe (`/shoe`), and kids (`/kid`) recommendation request JSON with the Aoyama web widget.
 
