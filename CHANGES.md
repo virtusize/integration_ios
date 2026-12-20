@@ -10,7 +10,7 @@ Use list notation, and following prefixes:
 - Bugfix - when fixing any major bug
 - Docs - for any improvement to documentation
 
-### Changes:
+### 2.12.44:
 - Fix: reset caches on the store environment and API Key switch
 
 ### 2.12.43
